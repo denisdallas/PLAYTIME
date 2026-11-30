@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { PERSONA_REGISTRY, getPersona, isValidPersonaId } from '../src/lib/agents/persona-registry';
 import { assembleSystemPrompt } from '../src/lib/ai/prompt-builder';
 import { extractCodeBlocksFromMarkdown, getFileMetaFromLang } from '../src/lib/services/artifact-service';
-import { chatRequestSchema, workspaceContextSchema } from '../src/lib/validation/index';
+import { chatRequestSchema, workspaceContextSchema, lillyExecutionRequestSchema, lillyExecutionApprovalSchema } from '../src/lib/validation/index';
 import { AgentId } from '../src/types/index';
 
-test('Persona Registry: all 5 required personas registered with unique IDs', () => {
-  const expectedIds: AgentId[] = ['secops', 'coder', 'data-pm', 'writer', 'researcher'];
+test('Persona Registry: all 6 personas, including Lilly, are registered with unique IDs', () => {
+  const expectedIds: AgentId[] = ['secops', 'coder', 'data-pm', 'writer', 'researcher', 'lilly'];
   const registeredKeys = Object.keys(PERSONA_REGISTRY) as AgentId[];
 
-  assert.equal(registeredKeys.length, 5, 'Must have exactly 5 registered personas');
+  assert.equal(registeredKeys.length, 6, 'Must have exactly 6 registered personas');
   for (const id of expectedIds) {
     assert.ok(isValidPersonaId(id), `Persona ${id} must be recognized`);
     const persona = getPersona(id);
@@ -39,6 +39,16 @@ test('Persona Registry: SecOps base instruction matches blueprint specification'
     /NIST\/ISO digital forensics standards/,
     'SecOps instruction must adhere to NIST/ISO standards'
   );
+});
+
+test('Persona Registry: Lilly is visible and requires authorization for execution', () => {
+  const lilly = getPersona('lilly');
+  assert.equal(lilly.name, 'Lilly');
+  assert.equal(lilly.role, 'Defensive Assessment Analyst');
+  assert.match(lilly.exactBaseInstruction, /user-provided findings/i);
+  assert.match(lilly.operationalBehavior, /await human approval/i);
+  assert.match(lilly.operationalBehavior, /Never infer authorization/i);
+  assert.equal(isValidPersonaId('lilly'), true);
 });
 
 test('Persona Registry: Coder is polyglot software architect covering low-level, web, mobile, databases, scripting', () => {
@@ -158,6 +168,40 @@ test('Validation: chatRequestSchema validates inputs and rejects invalid persona
   assert.equal(emptyMessage.success, false);
 });
 
+test('Validation: Lilly execution requires human authorization and bounded parameters', () => {
+  const request = lillyExecutionRequestSchema.safeParse({
+    title: 'Authorized recon',
+    goal: 'Verify the approved asset inventory without exceeding the signed scope.',
+    targets: ['example.com'],
+    authorizationRef: 'ENG-2026-001',
+    humanAuthorized: true,
+    timeoutSeconds: 900,
+  });
+  assert.equal(request.success, true);
+
+  const missingHumanApproval = lillyExecutionRequestSchema.safeParse({
+    title: 'Unapproved recon',
+    goal: 'Verify the approved asset inventory.',
+    targets: ['example.com'],
+    authorizationRef: 'ENG-2026-001',
+    humanAuthorized: false,
+    timeoutSeconds: 900,
+  });
+  assert.equal(missingHumanApproval.success, false);
+
+  const approval = lillyExecutionApprovalSchema.safeParse({
+    approvedBy: 'Authorized Operator',
+    confirmation: 'I AUTHORIZE THIS APPROVED ASSESSMENT',
+  });
+  assert.equal(approval.success, true);
+
+  const wrongConfirmation = lillyExecutionApprovalSchema.safeParse({
+    approvedBy: 'Authorized Operator',
+    confirmation: 'approve',
+  });
+  assert.equal(wrongConfirmation.success, false);
+});
+
 test('Validation: workspaceContextSchema validates category constraints', () => {
   const valid = workspaceContextSchema.safeParse({
     category: 'Cybersecurity',
@@ -238,5 +282,3 @@ test('Integrations & MCP: handles multi-transport MCP server configuration schem
   assert.equal(mcpServer.capabilities.length, 2);
   assert.ok(mcpServer.endpointUrl.startsWith('http'));
 });
-
-

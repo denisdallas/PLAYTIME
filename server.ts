@@ -4,6 +4,7 @@ dotenv.config();
 import express, { Request, Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import { createServer as createViteServer } from 'vite';
 import {
   chatRequestSchema,
@@ -11,6 +12,8 @@ import {
   updateConversationSchema,
   workspaceContextSchema,
   artifactSchema,
+  lillyExecutionRequestSchema,
+  lillyExecutionApprovalSchema,
 } from './src/lib/validation/index.ts';
 import { PERSONA_REGISTRY, getPersona } from './src/lib/agents/persona-registry.ts';
 import { assembleSystemPrompt } from './src/lib/ai/prompt-builder.ts';
@@ -42,6 +45,159 @@ async function startServer() {
       personas: Object.keys(PERSONA_REGISTRY),
       timestamp: new Date().toISOString(),
     });
+  });
+
+  // ----------------------------------------------------
+  // LILLY SIDECAR PROXY
+  // Lilly remains a separate process/service. This adapter exposes only
+  // bounded read-only reporting surfaces to the PLAYTIME UI.
+  // ----------------------------------------------------
+  const lillyUrl = (process.env.LILLY_URL || '').trim();
+  const lillyToken = (process.env.LILLY_TOKEN || '').trim();
+
+  const proxyLillyRead = async (req: Request, res: Response, sidecarPath: string) => {
+    if (!lillyUrl) {
+      return res.status(503).json({ error: 'Lilly is not configured. Set LILLY_URL.' });
+    }
+
+    try {
+      const upstreamUrl = new URL(sidecarPath, lillyUrl);
+      req.url.split('?')[1]?.split('&').forEach((part) => {
+        const [key, value] = part.split('=');
+        if (key && value) upstreamUrl.searchParams.set(key, decodeURIComponent(value));
+      });
+
+      const upstream = await fetch(upstreamUrl, {
+        headers: lillyToken ? { Authorization: `Bearer ${lillyToken}` } : {},
+        signal: AbortSignal.timeout(15000),
+      });
+      const contentType = upstream.headers.get('content-type') || 'application/json';
+      res.status(upstream.status);
+      res.setHeader('Content-Type', contentType);
+      res.send(Buffer.from(await upstream.arrayBuffer()));
+    } catch (err: any) {
+      res.status(502).json({ error: err?.message || 'Lilly sidecar is unavailable' });
+    }
+  };
+
+  app.get('/api/lilly/status', (req, res) => proxyLillyRead(req, res, '/api/health'));
+  app.get('/api/lilly/tasks', (req, res) => proxyLillyRead(req, res, '/api/tasks'));
+  app.get('/api/lilly/findings', (req, res) => proxyLillyRead(req, res, '/api/exploration/findings'));
+  app.get('/api/lilly/assets', (req, res) => proxyLillyRead(req, res, '/api/assets'));
+
+  type LillyExecutionRequest = {
+    id: string;
+    title: string;
+    goal: string;
+    targets: string[];
+    authorizationRef: string;
+    timeoutSeconds: number;
+    requestedAt: string;
+    expiresAt: string;
+  };
+  const lillyExecutionRequests = new Map<string, LillyExecutionRequest>();
+
+  const authorizedTargets = (process.env.LILLY_AUTHORIZED_TARGETS || '')
+    .split(',')
+    .map((target) => target.trim().toLowerCase())
+    .filter(Boolean);
+
+  const targetIsAuthorized = (target: string) => {
+    const normalized = target.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    return authorizedTargets.some((authorized) => {
+      if (authorized.startsWith('*.')) {
+        const suffix = authorized.slice(1);
+        return normalized.endsWith(suffix) && normalized !== suffix.slice(1);
+      }
+      return normalized === authorized;
+    });
+  };
+
+  app.post('/api/lilly/executions/request', async (req: Request, res: Response) => {
+    const parsed = lillyExecutionRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid execution request' });
+    }
+    if (process.env.LILLY_EXECUTION_ENABLED !== 'true') {
+      return res.status(403).json({ error: 'Lilly execution is disabled. Set LILLY_EXECUTION_ENABLED=true only for an authorized environment.' });
+    }
+    if (!lillyUrl) {
+      return res.status(503).json({ error: 'Lilly is not configured. Set LILLY_URL.' });
+    }
+
+    const unauthorized = parsed.data.targets.filter((target) => !targetIsAuthorized(target));
+    if (authorizedTargets.length === 0) {
+      return res.status(403).json({ error: 'No Lilly execution targets are authorized. Set LILLY_AUTHORIZED_TARGETS.' });
+    }
+    if (unauthorized.length > 0) {
+      return res.status(403).json({ error: `Targets outside written authorization: ${unauthorized.join(', ')}` });
+    }
+
+    const now = Date.now();
+    const requestRecord: LillyExecutionRequest = {
+      id: randomUUID(),
+      title: parsed.data.title,
+      goal: parsed.data.goal,
+      targets: parsed.data.targets,
+      authorizationRef: parsed.data.authorizationRef,
+      timeoutSeconds: parsed.data.timeoutSeconds,
+      requestedAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + 15 * 60 * 1000).toISOString(),
+    };
+    lillyExecutionRequests.set(requestRecord.id, requestRecord);
+    res.status(201).json({
+      id: requestRecord.id,
+      status: 'pending_human_approval',
+      expiresAt: requestRecord.expiresAt,
+      targets: requestRecord.targets,
+    });
+  });
+
+  app.post('/api/lilly/executions/:id/approve', async (req: Request, res: Response) => {
+    const parsed = lillyExecutionApprovalSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid approval' });
+    }
+    if (process.env.LILLY_EXECUTION_ENABLED !== 'true') {
+      return res.status(403).json({ error: 'Lilly execution is disabled.' });
+    }
+
+    const requestRecord = lillyExecutionRequests.get(req.params.id);
+    if (!requestRecord) {
+      return res.status(404).json({ error: 'Execution request not found or already resolved.' });
+    }
+    if (Date.now() > Date.parse(requestRecord.expiresAt)) {
+      lillyExecutionRequests.delete(requestRecord.id);
+      return res.status(410).json({ error: 'Execution approval expired.' });
+    }
+
+    lillyExecutionRequests.delete(requestRecord.id);
+    try {
+      const upstreamUrl = new URL('/api/tasks', lillyUrl);
+      const upstream = await fetch(upstreamUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(lillyToken ? { Authorization: `Bearer ${lillyToken}` } : {}),
+        },
+        body: JSON.stringify({
+          name: requestRecord.title,
+          description: `Human-authorized Lilly assessment. Authorization: ${requestRecord.authorizationRef}. Approved by: ${parsed.data.approvedBy}. Targets: ${requestRecord.targets.join(', ')}`,
+          goal: requestRecord.goal,
+          timeout_seconds: requestRecord.timeoutSeconds,
+          plan_heartbeat_seconds: 600,
+          seed_first_intent: true,
+          coverage_enabled: true,
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const payload = await upstream.text();
+      res.status(upstream.status);
+      res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/json');
+      res.send(payload);
+    } catch (err: any) {
+      res.status(502).json({ error: err?.message || 'Lilly sidecar execution request failed' });
+    }
   });
 
   // ----------------------------------------------------
@@ -398,8 +554,8 @@ async function startServer() {
         });
       }
     } catch (err: any) {
-      console.error('[Nexus Chat Error]', err);
-      const errorMessage = err?.message || 'Gemini API streaming error';
+      console.error('[PLAYTIME Chat Error]', err);
+      const errorMessage = err?.message || 'Model provider streaming error';
 
       if (accumulatedContent) {
         // Save partial response
@@ -445,7 +601,7 @@ async function startServer() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`[Nexus Cyber & Tech Studio] Running on http://localhost:${port}`);
+    console.log(`[PLAYTIME] Running on http://localhost:${port}`);
   });
 }
 

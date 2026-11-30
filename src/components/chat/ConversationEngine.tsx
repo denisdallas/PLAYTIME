@@ -8,6 +8,7 @@ import {
   KanbanSquare,
   FileText,
   Search,
+  ShieldCheck,
   Copy,
   Check,
   RefreshCw,
@@ -176,6 +177,8 @@ export function ConversationEngine({
         return <FileText className="w-4 h-4 text-amber-400" />;
       case 'researcher':
         return <Search className="w-4 h-4 text-cyan-400" />;
+      case 'lilly':
+        return <ShieldCheck className="w-4 h-4 text-pink-400" />;
     }
   };
 

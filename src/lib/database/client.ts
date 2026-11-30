@@ -13,7 +13,7 @@ export interface DatabaseStatus {
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
-const DATA_FILE = path.resolve(DATA_DIR, 'nexus-store.json');
+const DATA_FILE = path.resolve(DATA_DIR, 'playtime-store.json');
 
 interface LocalStoreSchema {
   conversations: Conversation[];
@@ -82,7 +82,7 @@ class LocalStore {
         this.persist();
       }
     } catch (err) {
-      console.warn('[Nexus Database] Notice: Falling back to in-memory store:', err);
+      console.warn('[PLAYTIME Database] Falling back to in-memory store:', err);
     }
   }
 
@@ -90,7 +90,7 @@ class LocalStore {
     try {
       fs.writeFileSync(DATA_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
     } catch (err) {
-      console.error('[Nexus Database] Failed to write local store:', err);
+      console.error('[PLAYTIME Database] Failed to write local store:', err);
     }
   }
 
@@ -225,7 +225,7 @@ export function getDatabaseStatus(): DatabaseStatus {
       engine: 'local-file',
       connected: true,
       databaseUrlConfigured: false,
-      message: 'DATABASE_URL not configured. Running on local persistent file store (.data/nexus-store.json). Set DATABASE_URL to connect to PostgreSQL.',
+      message: 'DATABASE_URL not configured. Running on local persistent file store (.data/playtime-store.json). Set DATABASE_URL to connect to PostgreSQL.',
     };
   }
 
@@ -255,12 +255,12 @@ export async function initDatabaseConnection(): Promise<void> {
       client.release();
       pgConnectionSuccessful = true;
       pgConnectionTested = true;
-      console.log('[Nexus Database] Successfully connected to PostgreSQL instance.');
+      console.log('[PLAYTIME Database] Successfully connected to PostgreSQL instance.');
     } catch (err: any) {
       pgConnectionSuccessful = false;
       pgConnectionTested = true;
       pgErrorMessage = err.message || String(err);
-      console.warn('[Nexus Database] PostgreSQL unavailable:', pgErrorMessage, '- falling back to persistent local store.');
+      console.warn('[PLAYTIME Database] PostgreSQL unavailable:', pgErrorMessage, '- falling back to persistent local store.');
     }
   } else {
     pgConnectionTested = true;

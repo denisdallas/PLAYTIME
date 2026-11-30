@@ -1,8 +1,6 @@
-import { getGeminiClient, getGeminiModel } from './gemini';
-
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
 
-type ProviderName = 'gemini' | 'groq' | 'openrouter';
+type ProviderName = 'groq' | 'openrouter';
 
 export interface ProviderStreamRequest {
   systemPrompt: string;
@@ -21,7 +19,6 @@ export interface ProviderStream {
 }
 
 const DEFAULT_MODELS: Record<ProviderName, string> = {
-  gemini: 'gemini-2.0-flash',
   groq: 'llama-3.3-70b-versatile',
   openrouter: 'meta-llama/llama-3.3-70b-instruct',
 };
@@ -30,9 +27,8 @@ const cooldownUntil = new Map<ProviderName, number>();
 const failureCount = new Map<ProviderName, number>();
 
 function configured(provider: ProviderName): boolean {
-  if (provider === 'gemini') return Boolean(process.env.GEMINI_API_KEY?.trim());
-  if (provider === 'groq') return Boolean(process.env.GROQ_API_KEY?.trim());
-  return Boolean(process.env.OPENROUTER_API_KEY?.trim());
+  const envKey = provider === 'groq' ? 'GROQ_API_KEY' : 'OPENROUTER_API_KEY';
+  return Boolean(process.env[envKey]?.trim());
 }
 
 function modelFor(provider: ProviderName): string {
@@ -76,7 +72,7 @@ function isRecoverable(error: unknown): boolean {
 }
 
 async function* openAiCompatibleStream(
-  provider: Exclude<ProviderName, 'gemini'>,
+  provider: ProviderName,
   request: ProviderStreamRequest
 ): AsyncIterable<string> {
   const apiKey = provider === 'groq' ? process.env.GROQ_API_KEY : process.env.OPENROUTER_API_KEY;
@@ -87,7 +83,7 @@ async function* openAiCompatibleStream(
   };
   if (provider === 'openrouter') {
     headers['HTTP-Referer'] = process.env.APP_URL || 'http://localhost:3000';
-    headers['X-Title'] = 'Nexus Cyber & Tech Studio';
+    headers['X-Title'] = 'PLAYTIME';
   }
 
   const response = await fetch(endpoint, {
@@ -136,30 +132,14 @@ async function* openAiCompatibleStream(
   }
 }
 
-async function* geminiStream(request: ProviderStreamRequest): AsyncIterable<string> {
-  const contents = request.messages.map((message) => ({
-    role: message.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: message.content }],
-  }));
-  const stream = await getGeminiClient().models.generateContentStream({
-    model: getGeminiModel(),
-    contents,
-    config: { systemInstruction: request.systemPrompt },
-  });
-  for await (const chunk of stream) {
-    const text = chunk.text || '';
-    if (text) yield text;
-  }
-}
-
 export async function openProviderStream(request: ProviderStreamRequest): Promise<ProviderStream> {
-  const order: ProviderName[] = ['gemini', 'groq', 'openrouter'];
+  const order: ProviderName[] = ['groq', 'openrouter'];
   let lastError: unknown = new Error('No AI provider is configured');
 
   for (const provider of order) {
     if (!isAvailable(provider)) continue;
     try {
-      const chunks = provider === 'gemini' ? geminiStream(request) : openAiCompatibleStream(provider, request);
+      const chunks = openAiCompatibleStream(provider, request);
       const iterator = chunks[Symbol.asyncIterator]();
       const first = await iterator.next();
       if (first.done) throw new Error(`${provider} returned an empty response`);
@@ -180,7 +160,7 @@ export async function openProviderStream(request: ProviderStreamRequest): Promis
 }
 
 export function getProviderStatus() {
-  return (['gemini', 'groq', 'openrouter'] as ProviderName[]).map((provider) => ({
+  return (['groq', 'openrouter'] as ProviderName[]).map((provider) => ({
     provider,
     configured: configured(provider),
     model: modelFor(provider),

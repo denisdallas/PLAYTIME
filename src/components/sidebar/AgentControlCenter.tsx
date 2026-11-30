@@ -5,6 +5,7 @@ import {
   KanbanSquare,
   FileText,
   Search,
+  ShieldCheck,
   Plus,
   Sliders,
   Database,
@@ -82,6 +83,8 @@ export function AgentControlCenter({
         return <FileText className="w-4 h-4 text-amber-400" />;
       case 'researcher':
         return <Search className="w-4 h-4 text-cyan-400" />;
+      case 'lilly':
+        return <ShieldCheck className="w-4 h-4 text-pink-400" />;
     }
   };
 
@@ -115,7 +118,7 @@ export function AgentControlCenter({
           {!isCollapsed && (
             <div className="truncate">
               <span className="text-xs font-black tracking-wider uppercase text-slate-100 block">
-                Nexus Cyber & Tech
+                PLAYTIME
               </span>
               <span className="text-[10px] text-slate-400 tracking-tight font-mono block">
                 Studio Intelligence
@@ -152,7 +155,7 @@ export function AgentControlCenter({
         </button>
       </div>
 
-      {/* Five Agent Selector */}
+      {/* Persona Selector */}
       <div className="px-3 py-2 border-b border-slate-800/60">
         {!isCollapsed && (
           <div className="flex items-center justify-between mb-2">
@@ -160,7 +163,7 @@ export function AgentControlCenter({
               Specialized Personas
             </span>
             <span className="text-[10px] font-mono text-cyan-400/90 bg-cyan-950/50 px-1.5 py-0.5 rounded border border-cyan-800/50">
-              5 Isolated Threads
+              {ALL_PERSONAS.length} Isolated Threads
             </span>
           </div>
         )}

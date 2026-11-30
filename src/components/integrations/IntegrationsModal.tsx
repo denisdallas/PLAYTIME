@@ -75,13 +75,25 @@ export function IntegrationsModal({
   integrations,
   onSaveIntegrations,
 }: IntegrationsModalProps) {
-  const [activeTab, setActiveTab] = useState<'github' | 'vercel' | 'mcp'>('github');
+  const [activeTab, setActiveTab] = useState<'github' | 'vercel' | 'lilly' | 'mcp'>('github');
   const [localIntegrations, setLocalIntegrations] = useState<WorkspaceIntegrationsState>(integrations);
   const [showGithubToken, setShowGithubToken] = useState(false);
   const [showVercelToken, setShowVercelToken] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isTestingGitHub, setIsTestingGitHub] = useState(false);
   const [isTestingVercel, setIsTestingVercel] = useState(false);
+  const [isTestingLilly, setIsTestingLilly] = useState(false);
+  const [lillyStatus, setLillyStatus] = useState<string | null>(null);
+  const [lillyExecutionTitle, setLillyExecutionTitle] = useState('Authorized assessment');
+  const [lillyExecutionGoal, setLillyExecutionGoal] = useState('');
+  const [lillyExecutionTargets, setLillyExecutionTargets] = useState('');
+  const [lillyAuthorizationRef, setLillyAuthorizationRef] = useState('');
+  const [lillyTimeout, setLillyTimeout] = useState(900);
+  const [lillyHumanAuthorized, setLillyHumanAuthorized] = useState(false);
+  const [lillyRequestId, setLillyRequestId] = useState<string | null>(null);
+  const [lillyApprover, setLillyApprover] = useState('');
+  const [lillyConfirmation, setLillyConfirmation] = useState('');
+  const [lillyApprovalStatus, setLillyApprovalStatus] = useState<string | null>(null);
   const [deployStatus, setDeployStatus] = useState<string | null>(null);
 
   // New MCP Server form state
@@ -146,7 +158,7 @@ export function IntegrationsModal({
     setDeployStatus('Triggering deployment hook...');
     setTimeout(() => {
       setIsTestingVercel(false);
-      setDeployStatus('Deployed to https://nexus-cyber-studio.vercel.app (Preview Live)');
+      setDeployStatus('Deployment hook triggered successfully (Preview Live)');
       setLocalIntegrations((prev) => ({
         ...prev,
         vercel: {
@@ -157,6 +169,81 @@ export function IntegrationsModal({
       }));
       toast('Vercel deployment triggered successfully!', 'success');
     }, 1200);
+  };
+
+  const handleTestLilly = async () => {
+    setIsTestingLilly(true);
+    setLillyStatus(null);
+    try {
+      const response = await fetch('/api/lilly/status');
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Lilly is unavailable');
+      setLillyStatus('Connected');
+      setLocalIntegrations((prev) => ({
+        ...prev,
+        lilly: {
+          ...prev.lilly,
+          enabled: true,
+          lastSyncAt: new Date().toISOString(),
+        },
+      }));
+      toast('Connected to Lilly sidecar', 'success');
+    } catch (error) {
+      setLillyStatus(error instanceof Error ? error.message : 'Connection failed');
+      toast('Could not connect to Lilly', 'error');
+    } finally {
+      setIsTestingLilly(false);
+    }
+  };
+
+  const handleRequestLillyExecution = async () => {
+    setLillyApprovalStatus(null);
+    try {
+      const targets = lillyExecutionTargets.split(',').map((target) => target.trim()).filter(Boolean);
+      const response = await fetch('/api/lilly/executions/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: lillyExecutionTitle,
+          goal: lillyExecutionGoal,
+          targets,
+          authorizationRef: lillyAuthorizationRef,
+          humanAuthorized: lillyHumanAuthorized,
+          timeoutSeconds: lillyTimeout,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Execution request was rejected');
+      setLillyRequestId(payload.id);
+      setLillyApprovalStatus('Pending human approval');
+      toast('Execution request created; human approval is required', 'success');
+    } catch (error) {
+      setLillyApprovalStatus(error instanceof Error ? error.message : 'Request failed');
+      toast('Execution request rejected', 'error');
+    }
+  };
+
+  const handleApproveLillyExecution = async () => {
+    if (!lillyRequestId) return;
+    setLillyApprovalStatus(null);
+    try {
+      const response = await fetch(`/api/lilly/executions/${lillyRequestId}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          approvedBy: lillyApprover,
+          confirmation: lillyConfirmation,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Approval was rejected');
+      setLillyRequestId(null);
+      setLillyApprovalStatus(`Approved execution started${payload.id ? ` (task ${payload.id})` : ''}`);
+      toast('Human-approved Lilly assessment started', 'success');
+    } catch (error) {
+      setLillyApprovalStatus(error instanceof Error ? error.message : 'Approval failed');
+      toast('Approval failed', 'error');
+    }
   };
 
   const handlePingMcp = (serverId: string) => {
@@ -279,6 +366,21 @@ export function IntegrationsModal({
           </button>
 
           <button
+            onClick={() => setActiveTab('lilly')}
+            className={`flex items-center gap-2 py-3 px-3 text-xs font-semibold border-b-2 transition-colors ${
+              activeTab === 'lilly'
+                ? 'border-cyan-400 text-cyan-300'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>Lilly Sidecar</span>
+            {localIntegrations.lilly?.enabled && (
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            )}
+          </button>
+
+          <button
             onClick={() => setActiveTab('mcp')}
             className={`flex items-center gap-2 py-3 px-3 text-xs font-semibold border-b-2 transition-colors ${
               activeTab === 'mcp'
@@ -356,7 +458,7 @@ export function IntegrationsModal({
                         github: { ...prev.github, repoName: e.target.value },
                       }))
                     }
-                    placeholder="e.g. nexus-cyber-studio"
+                    placeholder="e.g. playtime"
                     className="w-full px-3 py-2 text-xs bg-slate-900 border border-slate-700/80 rounded-lg text-slate-100 font-mono focus:outline-none focus:border-cyan-500"
                   />
                 </div>
@@ -561,14 +663,153 @@ export function IntegrationsModal({
             </div>
           )}
 
-          {/* TAB 3: MCP ENDPOINTS */}
+          {/* TAB 3: LILLY SIDECAR */}
+          {activeTab === 'lilly' && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-cyan-950/70 flex items-center justify-center text-cyan-300">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-100">Lilly Security Sidecar</h3>
+                    <p className="text-[11px] text-slate-400">
+                      Connects PLAYTIME to a separately deployed authorized assessment service.
+                    </p>
+                  </div>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(localIntegrations.lilly?.enabled)}
+                    onChange={(e) =>
+                      setLocalIntegrations((prev) => ({
+                        ...prev,
+                        lilly: { ...prev.lilly, enabled: e.target.checked },
+                      }))
+                    }
+                    className="sr-only peer"
+                  />
+                  <div className="w-10 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-600"></div>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs text-slate-300 font-medium">Sidecar URL</label>
+                  <input
+                    type="text"
+                    value={localIntegrations.lilly?.endpointUrl || 'http://127.0.0.1:8787'}
+                    onChange={(e) =>
+                      setLocalIntegrations((prev) => ({
+                        ...prev,
+                        lilly: { ...prev.lilly, endpointUrl: e.target.value },
+                      }))
+                    }
+                    placeholder="http://127.0.0.1:8787"
+                    className="w-full px-3 py-2 text-xs bg-slate-900 border border-slate-700/80 rounded-lg text-slate-100 font-mono focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-slate-300 font-medium">Service Token</label>
+                  <input
+                    type="password"
+                    value={localIntegrations.lilly?.token || ''}
+                    onChange={(e) =>
+                      setLocalIntegrations((prev) => ({
+                        ...prev,
+                        lilly: { ...prev.lilly, token: e.target.value },
+                      }))
+                    }
+                    placeholder="Configured server-side"
+                    className="w-full px-3 py-2 text-xs bg-slate-900 border border-slate-700/80 rounded-lg text-slate-100 font-mono focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-pink-800/60 bg-pink-950/20 space-y-3">
+                <div>
+                  <h3 className="text-xs font-bold text-pink-200">Human-Authorized Execution</h3>
+                  <p className="mt-1 text-[11px] leading-relaxed text-pink-100/70">
+                    Execution is disabled by default. Lilly creates a pending assessment task only after a separate named approver confirms the exact written authorization.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-slate-300">Task title</label>
+                    <input value={lillyExecutionTitle} onChange={(e) => setLillyExecutionTitle(e.target.value)} className="w-full px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-white" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-slate-300">Max duration (60-3600 seconds)</label>
+                    <input type="number" min={60} max={3600} value={lillyTimeout} onChange={(e) => setLillyTimeout(Number(e.target.value))} className="w-full px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-white" />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] text-slate-300">Approved targets (comma separated)</label>
+                  <input value={lillyExecutionTargets} onChange={(e) => setLillyExecutionTargets(e.target.value)} placeholder="example.com, 192.0.2.10" className="w-full px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-white font-mono" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] text-slate-300">Written authorization reference</label>
+                  <input value={lillyAuthorizationRef} onChange={(e) => setLillyAuthorizationRef(e.target.value)} placeholder="Engagement authorization, ticket, or signed scope ID" className="w-full px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-white" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] text-slate-300">Assessment goal</label>
+                  <textarea value={lillyExecutionGoal} onChange={(e) => setLillyExecutionGoal(e.target.value)} rows={3} placeholder="State the exact authorized assessment objective." className="w-full px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-white resize-y" />
+                </div>
+
+                <label className="flex items-start gap-2 text-[11px] text-slate-300">
+                  <input type="checkbox" checked={lillyHumanAuthorized} onChange={(e) => setLillyHumanAuthorized(e.target.checked)} className="mt-0.5" />
+                  <span>I confirm that the targets and written authorization above are real, current, and approved for this assessment.</span>
+                </label>
+
+                <button type="button" onClick={handleRequestLillyExecution} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-pink-700 hover:bg-pink-600 text-white text-xs font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Request Human Approval
+                </button>
+
+                {lillyRequestId && (
+                  <div className="p-3 rounded-lg border border-amber-700/60 bg-amber-950/30 space-y-2">
+                    <div className="text-[11px] font-mono text-amber-200">Approval ID: {lillyRequestId}</div>
+                    <input value={lillyApprover} onChange={(e) => setLillyApprover(e.target.value)} placeholder="Approver name or identity" className="w-full px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-white" />
+                    <div className="text-[10px] text-amber-100/80">Type the exact confirmation:</div>
+                    <input value={lillyConfirmation} onChange={(e) => setLillyConfirmation(e.target.value)} placeholder="I AUTHORIZE THIS APPROVED ASSESSMENT" className="w-full px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-white font-mono" />
+                    <button type="button" onClick={handleApproveLillyExecution} disabled={!lillyApprover.trim() || lillyConfirmation !== 'I AUTHORIZE THIS APPROVED ASSESSMENT'} className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-semibold">
+                      Approve and Start Assessment
+                    </button>
+                  </div>
+                )}
+                {lillyApprovalStatus && (
+                  <div className="text-[11px] font-mono text-slate-300">{lillyApprovalStatus}</div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-3 border-t border-slate-800">
+                <div className="text-[11px] text-slate-400 font-mono">
+                  {lillyStatus || 'Status: Not checked'}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleTestLilly}
+                  disabled={isTestingLilly}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 text-xs font-semibold border border-slate-700"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isTestingLilly ? 'animate-spin' : ''}`} />
+                  <span>{isTestingLilly ? 'Checking...' : 'Test Connection'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: MCP ENDPOINTS */}
           {activeTab === 'mcp' && (
             <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-xs font-bold text-slate-100">Model Context Protocol (MCP) Servers</h3>
                   <p className="text-[11px] text-slate-400">
-                    Give all 5 agent personas direct access to external tool servers, local databases, and filesystems
+                    Give agent personas direct access to configured external tool servers, local databases, and filesystems
                   </p>
                 </div>
 

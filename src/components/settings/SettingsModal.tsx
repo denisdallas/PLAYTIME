@@ -48,7 +48,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             <div>
               <h2 className="text-sm font-bold text-white">System Architecture & Persistence</h2>
               <p className="text-xs text-slate-400">
-                PostgreSQL Drizzle persistence, Gemini 3.8 infrastructure, and export pipeline
+                PostgreSQL persistence, model-provider routing, and export pipeline
               </p>
             </div>
           </div>
@@ -82,7 +82,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
             <p className="text-xs text-slate-300 leading-relaxed">
               {systemStatus?.database?.message ||
-                'Running on local persistent file store (.data/nexus-store.json). All conversations, context, and artifacts survive browser refresh.'}
+                'Running on local persistent file store (.data/playtime-store.json). All conversations, context, and artifacts survive browser refresh.'}
             </p>
 
             <div className="p-3 bg-slate-900/80 rounded-lg border border-slate-800 text-[11px] font-mono text-slate-300 space-y-1">
@@ -103,27 +103,29 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             </div>
           </div>
 
-          {/* AI Infrastructure Card */}
+          {/* Model Provider Infrastructure Card */}
           <div className="p-4 rounded-xl border border-slate-800 bg-[#101627] space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Cpu className="w-4 h-4 text-cyan-400" />
-                <h3 className="text-xs font-bold text-white">Google Gemini Infrastructure</h3>
+                <h3 className="text-xs font-bold text-white">Model Provider Infrastructure</h3>
               </div>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-950/60 text-cyan-300 border border-cyan-800">
-                @google/genai SDK
+                OpenAI-compatible routing
               </span>
             </div>
 
             <div className="p-3 bg-slate-900/80 rounded-lg border border-slate-800 text-[11px] font-mono text-slate-300 space-y-1">
               <div className="flex justify-between">
-                <span className="text-slate-500">Model Identifier:</span>
-                <span className="text-cyan-300">{systemStatus?.gemini?.model || 'gemini-3.8-flash'}</span>
+                <span className="text-slate-500">Configured Providers:</span>
+                <span className="text-cyan-300">
+                  {systemStatus?.providers?.filter((provider: any) => provider.configured).map((provider: any) => provider.provider).join(', ') || 'None'}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">API Key Status:</span>
-                <span className={systemStatus?.gemini?.configured ? 'text-emerald-400' : 'text-amber-400'}>
-                  {systemStatus?.gemini?.configured ? 'Configured (Active)' : 'Configured via AI Studio Secrets'}
+                <span className={systemStatus?.providers?.some((provider: any) => provider.configured) ? 'text-emerald-400' : 'text-amber-400'}>
+                  {systemStatus?.providers?.some((provider: any) => provider.configured) ? 'Configured (Active)' : 'Configure GROQ_API_KEY or OPENROUTER_API_KEY'}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -140,12 +142,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <h3 className="text-xs font-bold text-white">GitHub & Vercel v0 Migration Pipeline</h3>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Nexus Cyber & Tech Studio is structured with clean separation of concerns. To transfer this repository to GitHub and Vercel v0:
+              PLAYTIME is structured with clean separation of concerns. To transfer this repository to GitHub and Vercel:
             </p>
             <ol className="list-decimal pl-5 space-y-1 text-xs text-slate-300 font-mono">
               <li>Push repository to GitHub (`git remote add origin ... && git push`).</li>
               <li>In Vercel or v0, import the GitHub repository.</li>
-              <li>Configure Environment Variables: `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.8-flash`, and `DATABASE_URL`.</li>
+              <li>Configure Environment Variables: model-provider keys and `DATABASE_URL`.</li>
               <li>Deploy with command `npm run build` and `npm start`.</li>
             </ol>
           </div>

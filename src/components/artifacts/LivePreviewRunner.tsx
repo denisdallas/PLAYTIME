@@ -47,7 +47,7 @@ export function LivePreviewRunner({
   // Listen to messages from preview iframe
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'nexus_preview_console') {
+      if (event.data?.type === 'playtime_preview_console') {
         const newMsg: ConsoleMessage = {
           id: `cmsg-${Date.now()}-${Math.random()}`,
           level: event.data.level || 'log',
@@ -76,7 +76,7 @@ export function LivePreviewRunner({
           const send = (level, args) => {
             try {
               window.parent.postMessage({
-                type: 'nexus_preview_console',
+                type: 'playtime_preview_console',
                 level: level,
                 message: args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')
               }, '*');

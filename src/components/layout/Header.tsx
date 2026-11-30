@@ -35,7 +35,7 @@ export function Header({
             className="w-2.5 h-2.5 rounded-sm"
             style={{ backgroundColor: persona.accentColor }}
           />
-          Nexus Cyber & Tech Studio
+          PLAYTIME
         </a>
       </div>
 

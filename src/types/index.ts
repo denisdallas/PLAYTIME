@@ -1,4 +1,4 @@
-export type AgentId = 'secops' | 'coder' | 'data-pm' | 'writer' | 'researcher';
+export type AgentId = 'secops' | 'coder' | 'data-pm' | 'writer' | 'researcher' | 'lilly';
 
 export interface AgentPersona {
   id: AgentId;
@@ -120,5 +120,15 @@ export interface WorkspaceIntegrationsState {
   github: GitHubIntegrationConfig;
   vercel: VercelIntegrationConfig;
   mcpServers: McpServerConfig[];
+  lilly: LillyIntegrationConfig;
 }
 
+export interface LillyIntegrationConfig {
+  enabled: boolean;
+  endpointUrl: string;
+  token: string;
+  lastSyncAt?: string;
+  executionEnabled: boolean;
+  authorizedTargets: string[];
+  authorizationRequired: boolean;
+}

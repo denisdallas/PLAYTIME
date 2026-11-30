@@ -1,4 +1,4 @@
--- Nexus Cyber & Tech Studio Initial Database Migration
+-- PLAYTIME Initial Database Migration
 -- PostgreSQL 14+ / Supabase / Cloud SQL / Neon Compatible
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";

@@ -123,7 +123,7 @@ export function GlobalContextModal({
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
-                Shared policies, architectures, and guidelines automatically injected into all 5 personas
+                Shared policies, architectures, and guidelines automatically injected into all personas
               </p>
             </div>
           </div>

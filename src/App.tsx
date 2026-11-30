@@ -28,6 +28,7 @@ function StudioApp() {
     'data-pm': null,
     writer: null,
     researcher: null,
+    lilly: null,
   });
   const [messages, setMessages] = useState<Message[]>([]);
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
@@ -60,6 +61,14 @@ function StudioApp() {
         enabled: false,
         token: '',
         projectId: '',
+      },
+      lilly: {
+        enabled: false,
+        endpointUrl: 'http://127.0.0.1:8787',
+        token: '',
+        executionEnabled: false,
+        authorizedTargets: [],
+        authorizationRequired: true,
       },
       mcpServers: [
         {
@@ -101,7 +110,7 @@ function StudioApp() {
   const handleSaveIntegrations = async (updated: WorkspaceIntegrationsState) => {
     setIntegrations(updated);
     if (typeof window !== 'undefined') {
-      localStorage.setItem('nexus_integrations', JSON.stringify(updated));
+      localStorage.setItem('playtime_integrations', JSON.stringify(updated));
     }
   };
 
@@ -117,7 +126,7 @@ function StudioApp() {
 
         setAgentActiveConversations((prev) => {
           const updated = { ...prev };
-          const agentIds: AgentId[] = ['secops', 'coder', 'data-pm', 'writer', 'researcher'];
+          const agentIds: AgentId[] = ['secops', 'coder', 'data-pm', 'writer', 'researcher', 'lilly'];
           for (const ag of agentIds) {
             if (!updated[ag] || !data.some((c) => c.id === updated[ag] && c.agentId === ag)) {
               const found = data.find((c) => c.agentId === ag);
@@ -406,7 +415,7 @@ function StudioApp() {
       if (err.name === 'AbortError') {
         toast('Generation cancelled', 'info');
       } else {
-        toast(err.message || 'Error communicating with AI engine', 'error');
+        toast(err.message || 'Error communicating with model provider', 'error');
       }
     } finally {
       setIsStreaming(false);
