@@ -4,7 +4,7 @@ PLAYTIME is a multi-agent engineering and cybersecurity workspace built with Rea
 
 ## Features
 
-- Six specialized personas: SecOps, Coder, Data/PM, Writer, Researcher, and Lilly
+- Six specialized personas: Icarus (`secops`), Jack (`coder`), Persephone (`data-pm`), Jill (`writer`), Ivy (`researcher`), and Lilly (`lilly`)
 - Isolated conversation threads per persona
 - Streaming model responses
 - Editable deliverable artifacts

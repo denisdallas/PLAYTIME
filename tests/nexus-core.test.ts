@@ -21,39 +21,51 @@ test('Persona Registry: all 6 personas, including Lilly, are registered with uni
   }
 });
 
+test('Persona Registry: display names preserve stable persona IDs', () => {
+  const expectedNames: Record<AgentId, string> = {
+    secops: 'Icarus',
+    coder: 'Jack',
+    'data-pm': 'Persephone',
+    writer: 'Jill',
+    researcher: 'Ivy',
+    lilly: 'Lilly',
+  };
+
+  for (const [id, name] of Object.entries(expectedNames) as [AgentId, string][]) {
+    assert.equal(getPersona(id).name, name);
+  }
+});
+
 test('Persona Registry: throws on invalid agent ID', () => {
   assert.throws(() => {
     getPersona('non-existent-agent');
   }, /Invalid agent persona ID/);
 });
 
-test('Persona Registry: SecOps base instruction matches blueprint specification', () => {
+test('Persona Registry: Icarus uses only supplied evidence and avoids live target claims', () => {
   const secops = getPersona('secops');
-  assert.match(
-    secops.exactBaseInstruction,
-    /You are a Senior SOC Analyst and Digital Forensics Expert/,
-    'SecOps must have exact base system instruction'
-  );
-  assert.match(
-    secops.exactBaseInstruction,
-    /NIST\/ISO digital forensics standards/,
-    'SecOps instruction must adhere to NIST/ISO standards'
-  );
+  assert.equal(secops.name, 'Icarus');
+  assert.match(secops.exactBaseInstruction, /Analyze only security data the user provides/);
+  assert.match(secops.exactBaseInstruction, /Do not claim to discover, scan, test, confirm, or retest live targets/);
+  assert.match(secops.operationalBehavior, /domains, subdomains, IPs\/CIDRs, applications, services, URLs, and endpoints/);
+  assert.match(secops.operationalBehavior, /manual step or an unintegrated tool/);
+  assert.match(secops.operationalBehavior, /human approval does not enable those capabilities/);
 });
 
-test('Persona Registry: Lilly is visible and requires authorization for execution', () => {
+test('Persona Registry: Lilly stays focused on defensive analysis of user-provided evidence', () => {
   const lilly = getPersona('lilly');
   assert.equal(lilly.name, 'Lilly');
-  assert.equal(lilly.role, 'Defensive Assessment Analyst');
+  assert.equal(lilly.role, 'Defensive API & Service Security Analyst');
   assert.match(lilly.exactBaseInstruction, /user-provided findings/i);
-  assert.match(lilly.operationalBehavior, /await human approval/i);
-  assert.match(lilly.operationalBehavior, /Never infer authorization/i);
+  assert.match(lilly.operationalBehavior, /Never initiate network activity/);
+  assert.match(lilly.quickPrompts[0].prompt, /exactly one fenced markdown block/);
+  assert.match(lilly.quickPrompts[0].prompt, /lilly_defensive_assessment\.md/);
   assert.equal(isValidPersonaId('lilly'), true);
 });
 
 test('Persona Registry: Coder is polyglot software architect covering low-level, web, mobile, databases, scripting', () => {
   const coder = getPersona('coder');
-  assert.equal(coder.name, 'Software Architect');
+  assert.equal(coder.name, 'Jack');
   assert.equal(coder.role, 'Polyglot & Multi-Platform Engineer');
   assert.match(coder.exactBaseInstruction, /Elite Principal Polyglot Software Architect/);
   assert.match(coder.exactBaseInstruction, /Low-level & Systems/);
