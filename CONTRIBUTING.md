@@ -11,10 +11,10 @@ Thanks for considering a contribution to PLAYTIME.
 
 ## Local verification
 ```bash
-npm ci
-npm run lint
-npm test
-npm run build
+bun install --frozen-lockfile
+bun run lint
+bun run test
+bun run build
 ```
 
 Describe the verification performed and clearly identify any tests that require external services.
