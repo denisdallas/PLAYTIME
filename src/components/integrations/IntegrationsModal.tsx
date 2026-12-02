@@ -134,41 +134,14 @@ export function IntegrationsModal({
   };
 
   const handleTestGitHub = () => {
-    setIsTestingGitHub(true);
-    setTimeout(() => {
-      setIsTestingGitHub(false);
-      if (!localIntegrations.github.token) {
-        toast('Please enter a GitHub Personal Access Token first', 'error');
-        return;
-      }
-      setLocalIntegrations((prev) => ({
-        ...prev,
-        github: {
-          ...prev.github,
-          enabled: true,
-          lastSyncAt: new Date().toISOString(),
-        },
-      }));
-      toast(`Connected to GitHub repo "${localIntegrations.github.repoOwner}/${localIntegrations.github.repoName}"`, 'success');
-    }, 700);
+    setIsTestingGitHub(false);
+    toast('GitHub connection testing is not implemented yet. No connection was made.', 'info');
   };
 
   const handleTriggerDeploy = () => {
-    setIsTestingVercel(true);
-    setDeployStatus('Triggering deployment hook...');
-    setTimeout(() => {
-      setIsTestingVercel(false);
-      setDeployStatus('Deployment hook triggered successfully (Preview Live)');
-      setLocalIntegrations((prev) => ({
-        ...prev,
-        vercel: {
-          ...prev.vercel,
-          enabled: true,
-          lastDeployAt: new Date().toISOString(),
-        },
-      }));
-      toast('Vercel deployment triggered successfully!', 'success');
-    }, 1200);
+    setIsTestingVercel(false);
+    setDeployStatus('Deployment triggering is not implemented. No deployment was started.');
+    toast('Vercel deployment triggering is not implemented yet.', 'info');
   };
 
   const handleTestLilly = async () => {
