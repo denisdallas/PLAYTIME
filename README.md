@@ -53,6 +53,12 @@ Execution requires a Lilly approval request, an exact authorization reference, a
 
 Offensive execution is opt-in and available only through Lilly's separate human-approved request and approval routes.
 
+## Integration status
+
+The GitHub and Vercel panels are currently interface placeholders; they do not perform live repository synchronization or trigger deployments. Lilly status uses the configured sidecar endpoint. MCP entries are configuration records and should not be treated as proof that a server is reachable.
+
+Do not enter production credentials into the GitHub or Vercel placeholder forms. Browser storage is not used for integration secrets. Live GitHub and Vercel operations require server-side credential handling and verified API endpoints before they can be enabled.
+
 ## Persistence
 
 Set `DATABASE_URL` to use PostgreSQL. If it is omitted or unavailable, PLAYTIME stores data in `.data/playtime-store.json`.
