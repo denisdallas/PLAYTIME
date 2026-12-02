@@ -66,9 +66,9 @@ Set `DATABASE_URL` to use PostgreSQL. If it is omitted or unavailable, PLAYTIME 
 ## Development
 
 ```bash
-npm install
-npm run dev
-npm run lint
-npm run build
-npm test
+bun install --frozen-lockfile
+bun run dev
+bun run lint
+bun run test
+bun run build
 ```
