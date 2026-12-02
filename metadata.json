@@ -1,6 +1,0 @@
-{
-  "name": "PLAYTIME",
-  "description": "A multi-agent engineering and cybersecurity workspace with persistent context, streaming chat, and editable artifacts.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MODEL_PROVIDER_ROUTING", "PERSISTENT_WORKSPACE", "EDITABLE_ARTIFACTS"]
-}
