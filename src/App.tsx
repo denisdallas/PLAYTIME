@@ -108,9 +108,20 @@ function StudioApp() {
   });
 
   const handleSaveIntegrations = async (updated: WorkspaceIntegrationsState) => {
-    setIntegrations(updated);
+    // Browser storage is not a secure place for access tokens. Keep secrets out
+    // of both React state persistence and localStorage until server-side
+    // credential storage and real integration endpoints are implemented.
+    const safeIntegrations: WorkspaceIntegrationsState = {
+      ...updated,
+      github: { ...updated.github, token: '' },
+      vercel: { ...updated.vercel, token: '' },
+      lilly: updated.lilly
+        ? { ...updated.lilly, token: '' }
+        : updated.lilly,
+    };
+    setIntegrations(safeIntegrations);
     if (typeof window !== 'undefined') {
-      localStorage.setItem('playtime_integrations', JSON.stringify(updated));
+      localStorage.removeItem('playtime_integrations');
     }
   };
 
