@@ -6,7 +6,7 @@ import * as schema from './schema';
 import { Conversation, Message, WorkspaceContextItem, Artifact } from '../../types';
 
 export interface DatabaseStatus {
-  engine: 'postgres' | 'local-file';
+  engine: 'local-file';
   connected: boolean;
   message: string;
   databaseUrlConfigured: boolean;
@@ -22,6 +22,7 @@ interface LocalStoreSchema {
   artifacts: Artifact[];
 }
 
+// Original starter-context text is CC BY 4.0; application logic is MIT. See root license files.
 const DEFAULT_WORKSPACE_CONTEXT: WorkspaceContextItem[] = [
   {
     id: 'ctx-seed-01',
@@ -225,17 +226,17 @@ export function getDatabaseStatus(): DatabaseStatus {
       engine: 'local-file',
       connected: true,
       databaseUrlConfigured: false,
-      message: 'DATABASE_URL not configured. Running on local persistent file store (.data/playtime-store.json). Set DATABASE_URL to connect to PostgreSQL.',
+      message: 'Records use the local JSON file (.data/playtime-store.json). A PostgreSQL schema and connection check exist, but record reads and writes are not yet wired to PostgreSQL.',
     };
   }
 
   return {
-    engine: pgConnectionSuccessful ? 'postgres' : 'local-file',
-    connected: pgConnectionSuccessful,
+    engine: 'local-file',
+    connected: true,
     databaseUrlConfigured: true,
     message: pgConnectionSuccessful
-      ? 'Connected to production PostgreSQL database.'
-      : `PostgreSQL connection attempt pending or failed: ${pgErrorMessage || 'Connecting...'} (Active storage fallback enabled)`,
+      ? 'PostgreSQL connection check succeeded, but records still use the local JSON file (.data/playtime-store.json). PostgreSQL record persistence is not wired yet.'
+      : `Records still use the local JSON file (.data/playtime-store.json). PostgreSQL connection check failed: ${pgErrorMessage || 'Connecting...'}.`,
   };
 }
 

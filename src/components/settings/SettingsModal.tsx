@@ -48,7 +48,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             <div>
               <h2 className="text-sm font-bold text-white">System Architecture & Persistence</h2>
               <p className="text-xs text-slate-400">
-                PostgreSQL persistence, model-provider routing, and export pipeline
+                Local record storage, model-provider routing, and export pipeline
               </p>
             </div>
           </div>
@@ -62,39 +62,39 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Storage & Database Engine Card */}
+          {/* Current record storage and optional PostgreSQL connectivity */}
           <div className="p-4 rounded-xl border border-slate-800 bg-[#101627] space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Database className="w-4 h-4 text-blue-400" />
-                <h3 className="text-xs font-bold text-white">PostgreSQL & Persistence Engine</h3>
+                <h3 className="text-xs font-bold text-white">Record Storage</h3>
               </div>
               <span
                 className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
-                  systemStatus?.database?.engine === 'postgres'
-                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800'
-                    : 'bg-cyan-950/60 text-cyan-300 border-cyan-800'
+                  systemStatus?.database?.engine === 'local-file'
+                    ? 'bg-cyan-950/60 text-cyan-300 border-cyan-800'
+                    : 'bg-emerald-950/60 text-emerald-300 border-emerald-800'
                 }`}
               >
-                Engine: {systemStatus?.database?.engine || 'Active'}
+                Storage: {systemStatus?.database?.engine || 'Local file'}
               </span>
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed">
               {systemStatus?.database?.message ||
-                'Running on local persistent file store (.data/playtime-store.json). All conversations, context, and artifacts survive browser refresh.'}
+                'Records currently use .data/playtime-store.json. PostgreSQL connection support is not the same as PostgreSQL-backed record persistence.'}
             </p>
 
             <div className="p-3 bg-slate-900/80 rounded-lg border border-slate-800 text-[11px] font-mono text-slate-300 space-y-1">
               <div className="flex justify-between">
-                <span className="text-slate-500">DATABASE_URL Configured:</span>
+                <span className="text-slate-500">PostgreSQL connection string configured:</span>
                 <span className={systemStatus?.database?.databaseUrlConfigured ? 'text-emerald-400' : 'text-amber-400'}>
-                  {systemStatus?.database?.databaseUrlConfigured ? 'Yes (PostgreSQL Active)' : 'No (Local File Fallback Active)'}
+                  {systemStatus?.database?.databaseUrlConfigured ? 'Yes (connection check only)' : 'No'}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">ORM Dialect:</span>
-                <span className="text-slate-300">Drizzle ORM (PostgreSQL 14+)</span>
+                <span className="text-slate-500">PostgreSQL ORM code:</span>
+                <span className="text-slate-300">Schema present; record CRUD not connected</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Schema Location:</span>

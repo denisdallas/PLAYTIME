@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, chore/open-source-readiness]
+    branches: [main]
   pull_request:
     branches: [main]
 

@@ -1,0 +1,16 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+SPDX-License-Identifier: CC-BY-4.0
+Copyright (c) 2026 Denis Dallas
+
+This license applies only to original starter-context text in the
+DEFAULT_WORKSPACE_CONTEXT array in src/lib/database/client.ts, as scoped in
+the root LICENSE. Referenced standards, third-party marks, and other external
+material are excluded.
+
+Official legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+License deed: https://creativecommons.org/licenses/by/4.0/
+
+Suggested attribution: Denis Dallas, PLAYTIME, https://github.com/denisdallas/PLAYTIME,
+licensed under CC BY 4.0. Include a link to the license and indicate whether
+changes were made.

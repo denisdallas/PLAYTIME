@@ -1,74 +1,56 @@
 # PLAYTIME
 
-PLAYTIME is a multi-agent engineering and cybersecurity workspace built with React, TypeScript, Express, Vite, PostgreSQL/Drizzle, and server-sent events.
+PLAYTIME is a local, single-user AI workspace for engineering and cybersecurity tasks. It brings persona-based conversations, streamed model responses, editable artifacts, workspace context, and a separately configured Lilly integration into one React and Express application.
 
 ## Features
 
-- Six specialized personas: Icarus (`secops`), Jack (`coder`), Persephone (`data-pm`), Jill (`writer`), Ivy (`researcher`), and Lilly (`lilly`)
-- Isolated conversation threads per persona
-- Streaming model responses
-- Editable deliverable artifacts
-- Workspace context rules
-- GitHub, Vercel, MCP, and Lilly integration surfaces
-- PostgreSQL persistence with a local file fallback
+- Six specialized personas: Icarus (`secops`), Jack (`coder`), Persephone (`data-pm`), Jill (`writer`), Ivy (`researcher`), and Lilly (`lilly`).
+- Streaming responses through configured Groq and OpenRouter providers.
+- Editable artifacts, conversation history, and workspace context.
+- Read-only Lilly status and assessment data routes. Optional execution requests require explicit target scope and a separate approval flow.
+- GitHub, Vercel, and MCP integration screens are interface placeholders; they do not perform live synchronization or deployment actions.
 
-## Model Providers
+## Current limits
 
-The server routes chat requests through configurable OpenAI-compatible providers.
+This is a single-user prototype. It has no account login or per-user workspace isolation. Do not expose it to untrusted users or enter real customer, production, or confidential data.
 
-```env
-GROQ_API_KEY=""
-GROQ_MODEL="llama-3.3-70b-versatile"
-OPENROUTER_API_KEY=""
-OPENROUTER_MODEL="meta-llama/llama-3.3-70b-instruct"
-AI_PROVIDER_TIMEOUT_MS="7000"
-```
+Application records currently use the local JSON file `.data/playtime-store.json`. PostgreSQL/Drizzle schema and connection-check code are present, but reads and writes are not yet connected to PostgreSQL. Setting `DATABASE_URL` does not make application records durable or multi-instance safe.
 
-Keys are read only by the server and are never sent to the browser.
+The repository does not contain a live dataset or bundled user conversations. Local data is ignored by Git.
 
-## Lilly Integration
+## Model providers
 
-Lilly is a separate service boundary for authorized assessment reporting. It is not compiled into or merged with PLAYTIME.
+Configure one or more server-side providers. Keys are read by the Express server and are never sent to the browser.
 
-```env
-LILLY_URL="http://127.0.0.1:8787"
-LILLY_TOKEN=""
-```
+- `GROQ_API_KEY`, with optional `GROQ_MODEL`
+- `OPENROUTER_API_KEY`, with optional `OPENROUTER_MODEL`
+- `AI_PROVIDER_TIMEOUT_MS` to bound provider requests
 
-PLAYTIME exposes only read-only Lilly proxy routes:
+## Lilly integration
 
-- `GET /api/lilly/status`
-- `GET /api/lilly/tasks`
-- `GET /api/lilly/findings`
-- `GET /api/lilly/assets`
+Lilly is a separate service boundary, not bundled with PLAYTIME. Read-only proxy routes use `LILLY_URL` and optional `LILLY_TOKEN`. Execution remains disabled unless `LILLY_EXECUTION_ENABLED=true`; target scopes must be listed in `LILLY_AUTHORIZED_TARGETS`, and each execution requires Lilly's separate approval process. Do not use these controls as a substitute for authorizing a real target.
 
-Human-authorized execution is separate and disabled by default:
+## Run locally
 
-```env
-LILLY_EXECUTION_ENABLED="false"
-LILLY_AUTHORIZED_TARGETS="example.com,*.sandbox.example.com"
-```
+Requirements: Bun 1.x and Node.js 22 or later.
 
-Execution requires a Lilly approval request, an exact authorization reference, an explicit approver identity, the exact approval phrase, and an approved target match. Approved requests create a bounded Lilly task and expire after 15 minutes.
-
-Offensive execution is opt-in and available only through Lilly's separate human-approved request and approval routes.
-
-## Integration status
-
-The GitHub and Vercel panels are currently interface placeholders; they do not perform live repository synchronization or trigger deployments. Lilly status uses the configured sidecar endpoint. MCP entries are configuration records and should not be treated as proof that a server is reachable.
-
-Do not enter production credentials into the GitHub or Vercel placeholder forms. Browser storage is not used for integration secrets. Live GitHub and Vercel operations require server-side credential handling and verified API endpoints before they can be enabled.
-
-## Persistence
-
-Set `DATABASE_URL` to use PostgreSQL. If it is omitted or unavailable, PLAYTIME stores data in `.data/playtime-store.json`.
-
-## Development
-
-```bash
+```sh
 bun install --frozen-lockfile
 bun run dev
+```
+
+Copy `.env.example` to `.env` if you need to configure a provider or Lilly. The app runs at [http://localhost:3000](http://localhost:3000).
+
+## Checks
+
+```sh
 bun run lint
 bun run test
 bun run build
 ```
+
+GitHub Actions runs type checking, tests, and a production build for pushes and pull requests targeting `main`.
+
+## License
+
+Application code is licensed under MIT. Original starter-context text in `DEFAULT_WORKSPACE_CONTEXT` in `src/lib/database/client.ts` is licensed under CC BY 4.0. References to external standards and third-party marks are not included in that grant. See [LICENSE](LICENSE), [LICENSE-MIT](LICENSE-MIT), and [LICENSE-CC-BY-4.0](LICENSE-CC-BY-4.0).
